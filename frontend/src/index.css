@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light theme (default) */
+:root {
+  --ink: #f7f7fa;
+  --surface: #ffffff;
+  --surfaceRaised: #eef0f5;
+  --line: #e3e5ec;
+  --text: #14161c;
+  --muted: #6b7280;
+  --violet: #7c5cfa;
+  --teal: #12a594;
+}
+
+/* Dark theme */
+.dark {
+  --ink: #0a0b10;
+  --surface: #13151c;
+  --surfaceRaised: #1b1e27;
+  --line: #262a35;
+  --text: #edeff4;
+  --muted: #8a90a3;
+  --violet: #9c87f5;
+  --teal: #52dbcb;
+}
+
+/* Map semantic CSS vars onto Tailwind's theme so bg-ink, text-muted, etc.
+   automatically follow whichever theme class is active on <html>. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-surfaceRaised: var(--surfaceRaised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-violet: var(--violet);
+  --color-teal: var(--teal);
+
+  --font-display: "Space Grotesk", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* Smooth theme switch: colors fade instead of snapping. */
+body,
+body * {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Signature "packet in transit" indicator under the routing breadcrumb */
+.packet-travel {
+  left: 0%;
+  animation: packet-travel 3.5s linear infinite;
+}
+
+@keyframes packet-travel {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 1;
+  }
+
+  92% {
+    opacity: 1;
+  }
+
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
