@@ -21,20 +21,20 @@ async function request(path, options = {}) {
 const json = (method, body) => ({ method, body: JSON.stringify(body) });
 
 export const api = {
-  me: () => request("/api/auth/me"),
-  login: (username, password) => request("/api/auth/login", json("POST", { username, password })),
-  logout: () => request("/api/auth/logout", { method: "POST" }),
+  me: () => request("/auth/me"),
+  login: (username, password) => request("/auth/login", json("POST", { username, password })),
+  logout: () => request("/auth/logout", { method: "POST" }),
 
-  stats: () => request("/api/stats"),
+  stats: () => request("/stats"),
   listEmails: ({ folder = "inbox", q = "", pageToken } = {}) => {
     const params = new URLSearchParams({ folder });
     if (q) params.set("q", q);
     if (pageToken) params.set("pageToken", pageToken);
-    return request(`/api/emails?${params}`);
+    return request(`/emails?${params}`);
   },
-  getEmail: (id) => request(`/api/emails/${id}`),
-  patchEmail: (id, patch) => request(`/api/emails/${id}`, json("PATCH", patch)),
-  deleteEmail: (id) => request(`/api/emails/${id}`, { method: "DELETE" }),
-  reply: (id, body) => request(`/api/emails/${id}/reply`, json("POST", body)),
-  attachmentUrl: (id, partId) => `${BASE_URL}/api/emails/${id}/attachments/${partId}`,
+  getEmail: (id) => request(`/emails/${id}`),
+  patchEmail: (id, patch) => request(`/emails/${id}`, json("PATCH", patch)),
+  deleteEmail: (id) => request(`/emails/${id}`, { method: "DELETE" }),
+  reply: (id, body) => request(`/emails/${id}/reply`, json("POST", body)),
+  attachmentUrl: (id, partId) => `${BASE_URL}/emails/${id}/attachments/${partId}`,
 };

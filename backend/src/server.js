@@ -37,8 +37,19 @@ if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PRO
 app.use(helmet());
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map((s) => s.trim()).filter(Boolean);
-app.use(cors({ origin: allowedOrigins, credentials: true }));
-app.use(express.json({ limit: "100kb" }));
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error(`Origine CORS non autorisée : ${origin}`));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+}));
+app.options("/{*splat}", cors({
+  origin: allowedOrigins,
+  credentials: true,
+}));
 app.use("/api", apiLimiter);
 app.use("/api", csrfGuard(allowedOrigins));
 
