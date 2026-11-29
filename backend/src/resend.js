@@ -22,7 +22,7 @@ export async function sendReply({ toHeader, subject, text, html, inReplyTo }) {
   const replySubject = subject?.toLowerCase().startsWith("re:") ? subject : `Re: ${subject || ""}`.trim();
 
   const { data, error } = await resend.emails.send({
-    from: `Sakuraishi <${process.env.CONTACT_ADDRESS}>`,
+    from: `${process.env.FROM_NAME || "Sakuraishi"} <${process.env.CONTACT_ADDRESS}>`,
     to,
     subject: replySubject,
     text,
