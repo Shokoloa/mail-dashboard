@@ -14,8 +14,8 @@ Dashboard --(API Resend)--> réponse envoyée "from: contact@exemple.com"
 
 - **Le frontend React ne parle jamais directement à Gmail ni à Resend.** Les clés
   (OAuth Gmail, clé API Resend) restent uniquement côté backend, dans un `.env`
-  qui n'est jamais commit. Le frontend n'a qu'une clé partagée simple
-  (`x-api-key`) pour appeler ton propre backend
+  qui n'est jamais commit. Le frontend ne connaît aucun secret : il s'authentifie
+  auprès du backend par une session (cookie `HttpOnly`) obtenue via le login.
 - **Lecture via Gmail API** (`gmail.modify` scope) plutôt que redirection SMTP
   classique : ça permet de lister/lire/supprimer (trash, récupérable 30 jours)
   les messages précisément filtrés par `to:contact@exemple.com`, sans toucher
@@ -55,6 +55,16 @@ cp .env.example .env
 Remplis `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` (depuis Google Cloud Console),
 `CONTACT_ADDRESS`, `GMAIL_MAILBOX`, `RESEND_API_KEY` (depuis Resend), et génère
 un `DASHBOARD_API_KEY` aléatoire (`openssl rand -hex 32`).
+`CONTACT_ADDRESS`, `GMAIL_MAILBOX`, `RESEND_API_KEY` (depuis Resend).
+
+Crée ensuite ton compte de connexion : choisis `ADMIN_USERNAME` dans `.env`, puis
+génère le hash de ton mot de passe (12 caractères minimum, jamais stocké en clair) :
+
+```bash
+npm run hash-password
+```
+
+Colle la ligne `ADMIN_PASSWORD_HASH=...` affichée dans `backend/.env`.
 
 Puis génère le refresh token Gmail (une seule fois) :
 
@@ -80,20 +90,50 @@ npm install
 cp .env.example .env
 ```
 
-Mets la même valeur que `DASHBOARD_API_KEY` dans `VITE_DASHBOARD_API_KEY`.
+En dev, laisse `VITE_API_URL` vide : Vite redirige `/api` vers le backend
+(`localhost:4000`), donc le cookie de session fonctionne sans configuration CORS.
 
 ```bash
 npm run dev
 ```
 
-Ouvre `http://localhost:5173`.
+Ouvre `http://localhost:5173` et connecte-toi.
+
+> En production, sers le dashboard en **HTTPS** et sur le même *site* que l'API
+> (ex. `mail.exemple.com` + `api.exemple.com`) : le cookie est `SameSite=Strict`
+> et `Secure` avec `NODE_ENV=production`. Derrière un reverse proxy, définis
+> `TRUST_PROXY=1`.
+
+## Sécurité du login
+
+- Mot de passe vérifié avec **scrypt** (hash salé dans `.env`), comparaison en temps constant.
+- Session **côté serveur** : cookie `HttpOnly` + `SameSite=Strict` (+ `Secure` en prod),
+  expiration après 12 h d'inactivité ou 7 jours maximum, révoquée à la déconnexion.
+- **Limitation de tentatives** : 8 échecs / 15 min / IP, puis blocage temporaire.
+- **Protection CSRF** : en-tête personnalisé obligatoire + vérification de l'`Origin`.
+- En-têtes de sécurité via `helmet`, aucun secret exposé dans le bundle frontend.
+- Les sessions sont en mémoire : un redémarrage du backend te déconnecte.
 
 ## Fonctionnalités
 
 - Liste des emails reçus sur `contact@exemple.com` (via recherche Gmail
-  `to:contact@exemple.com`), triés du plus récent au plus ancien.
-- Lecture d'un email (texte et HTML), marqué comme lu automatiquement.
-- Suppression (mise à la corbeille Gmail, récupérable 30 jours).
+  `to:contact@exemple.com`), triés du plus récent au plus ancien, avec pagination
+  (« Charger plus »).
+- Dossiers : Réception, Non lus, Favoris, Corbeille (avec restauration).
+- Recherche (opérateurs Gmail acceptés : `from:`, `has:attachment`, `after:`…),
+  toujours limitée à l'adresse de contact.
+- Lecture d'un email (texte et HTML), marqué comme lu automatiquement ;
+  images distantes bloquées par défaut (anti-tracking), affichables en un clic.
+- Pièces jointes : liste et téléchargement.
+- Favoris, marquer comme non lu, suppression avec bouton « Annuler ».
+ - Réponse via Resend, envoyée "from: contact@exemple.com", avec threading
+-  (`In-Reply-To` / `References`) pour rester dans la même conversation côté
+-  destinataire.
+  (`In-Reply-To` / `References`), citation du message d'origine, respect du
+  `Reply-To`, et brouillon conservé quand tu changes de message.
+- Actualisation automatique toutes les 60 s, compteur de non lus dans l'onglet.
+- Raccourcis clavier : `j`/`k`, `r`, `s`, `u`, `#`, `/`, `Échap`.
+- Design responsive (mobile : liste puis message) et thème clair/sombre.
 - Réponse via Resend, envoyée "from: contact@exemple.com", avec threading
   (`In-Reply-To` / `References`) pour rester dans la même conversation côté
   destinataire.
@@ -102,6 +142,5 @@ Ouvre `http://localhost:5173`.
 
 - Un seul thread de réponse par email d'origine (pas de vue "conversation"
   multi-échanges pour l'instant).
-- Pas de pagination avancée côté UI (le backend supporte `pageToken`, le
-  frontend charge juste la première page pour l'instant).
-- Pièces jointes non gérées.
+- Pièces jointes en réponse non gérées, et images intégrées (`cid:`) non affichées.
+- Un seul compte administrateur.

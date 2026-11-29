@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
 const STORAGE_KEY = "mail-dashboard-theme";
 
@@ -22,24 +21,10 @@ export default function ThemeToggle() {
     <button
       onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
       aria-label={theme === "dark" ? "Passer en mode clair" : "Passer en mode sombre"}
-      className="relative h-9 w-9 rounded-full border border-line bg-surfaceRaised flex items-center justify-center overflow-hidden hover:border-violet/50 transition-colors duration-200"
+      title={theme === "dark" ? "Mode clair" : "Mode sombre"}
+      className="h-8 w-8 rounded-md flex items-center justify-center text-muted hover:text-fg hover:bg-raised transition-colors"
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={theme}
-          initial={{ rotate: -90, opacity: 0, scale: 0.5 }}
-          animate={{ rotate: 0, opacity: 1, scale: 1 }}
-          exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
-          transition={{ duration: 0.25, ease: "easeInOut" }}
-          className="flex items-center justify-center"
-        >
-          {theme === "dark" ? (
-            <Moon size={16} className="text-violet" />
-          ) : (
-            <Sun size={16} className="text-amber-500" />
-          )}
-        </motion.span>
-      </AnimatePresence>
+      {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
     </button>
   );
 }
