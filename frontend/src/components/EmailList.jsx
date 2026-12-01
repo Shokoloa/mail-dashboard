@@ -112,6 +112,9 @@ export default function EmailList({
                           </span>
                         </div>
                         <p className={`text-sm truncate mt-0.5 ${email.unread ? "font-medium" : "text-muted"}`}>
+                          {email.spam && (
+                            <span className="mr-1.5 rounded border border-line px-1 py-px text-[10px] font-medium uppercase text-danger align-middle">Spam</span>
+                          )}
                           {email.subject || "(sans objet)"}
                         </p>
                         <p className="text-xs text-muted truncate mt-0.5">{email.snippet}</p>

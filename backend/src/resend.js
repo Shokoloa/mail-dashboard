@@ -15,7 +15,7 @@ function extractEmailAddress(fromHeader) {
 /**
  * Send a reply from contact@exemple.com to whoever originally wrote in.
  */
-export async function sendReply({ toHeader, subject, text, html, inReplyTo }) {
+export async function sendReply({ toHeader, subject, text, html, inReplyTo, attachments }) {
   const resend = getResendClient();
   const to = extractEmailAddress(toHeader);
 
@@ -27,6 +27,7 @@ export async function sendReply({ toHeader, subject, text, html, inReplyTo }) {
     subject: replySubject,
     text,
     html: html || undefined,
+    attachments: attachments?.length ? attachments : undefined,
     headers: inReplyTo ? { "In-Reply-To": inReplyTo, References: inReplyTo } : undefined,
   });
 

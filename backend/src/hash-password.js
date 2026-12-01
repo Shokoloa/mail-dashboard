@@ -42,4 +42,7 @@ const salt = crypto.randomBytes(16);
 const hash = await scrypt(password, salt, KEYLEN, { N, r, p, maxmem: 256 * 1024 * 1024 });
 
 console.log("\nAjoute cette ligne dans backend/.env :\n");
-console.log(`ADMIN_PASSWORD_HASH=scrypt:${N}:${r}:${p}:${salt.toString("base64url")}:${hash.toString("base64url")}\n`);
+const stored = `scrypt:${N}:${r}:${p}:${salt.toString("base64url")}:${hash.toString("base64url")}`;
+console.log(`ADMIN_PASSWORD_HASH=${stored}\n`);
+console.log("Pour un compte supplémentaire, ajoute plutôt dans EXTRA_ADMINS (une entrée par compte) :\n");
+console.log(`EXTRA_ADMINS='[{"username":"NOM","hash":"${stored}"}]'\n`);

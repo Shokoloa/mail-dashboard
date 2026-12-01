@@ -35,19 +35,36 @@ async function verifyPassword(password, stored) {
     return crypto.timingSafeEqual(derived, expected);
 }
 
+// ADMIN_USERNAME / ADMIN_PASSWORD_HASH, plus optional EXTRA_ADMINS='[{"username":"…","hash":"scrypt:…"}]'
+function getUsers() {
+    const users = [{ username: process.env.ADMIN_USERNAME || "", hash: process.env.ADMIN_PASSWORD_HASH }];
+    try {
+        for (const u of JSON.parse(process.env.EXTRA_ADMINS || "[]")) {
+            if (typeof u?.username === "string" && typeof u?.hash === "string") users.push({ username: u.username, hash: u.hash });
+        }
+    } catch {
+        console.error("EXTRA_ADMINS invalide (JSON attendu) : comptes supplémentaires ignorés.");
+    }
+    return users;
+}
+
 /**
-  * Check credentials. The password hash is always computed, even for a wrong username,
-  * so response time doesn't reveal whether the username exists.
+  * Check credentials and return the matching username (or null). Every account's hash is
+  * always computed, even for a wrong username, so response time doesn't reveal which exist.
   */
 export async function checkCredentials(username, password) {
-    const userOk = safeEqual(username, process.env.ADMIN_USERNAME || "");
-    let passOk = false;
-    try {
-        passOk = await verifyPassword(String(password || ""), process.env.ADMIN_PASSWORD_HASH);
-    } catch {
-        passOk = false;
+    let matched = null;
+    for (const user of getUsers()) {
+        const userOk = safeEqual(username, user.username);
+        let passOk = false;
+        try {
+            passOk = await verifyPassword(String(password || ""), user.hash);
+        } catch {
+            passOk = false;
+        }
+        if (userOk && passOk && !matched) matched = user.username;
     }
-    return userOk && passOk;
+    return matched;
 }
 
 function readCookie(req, name) {
@@ -73,7 +90,7 @@ function prune() {
 }
 setInterval(prune, 10 * 60_000).unref();
 
-export function createSession(req, res) {
+export function createSession(req, res, username) {
     prune();
     if (sessions.size >= MAX_SESSIONS) {
         const oldest = [...sessions.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
@@ -82,6 +99,7 @@ export function createSession(req, res) {
     const token = crypto.randomBytes(32).toString("base64url");
     const now = Date.now();
     sessions.set(sha256(token).toString("hex"), {
+        username,
         createdAt: now,
         lastSeen: now,
         ip: req.ip,
@@ -124,6 +142,10 @@ export function requireAuth(req, res, next) {
 
 export function isAuthenticated(req) {
     return Boolean(currentSession(req));
+}
+
+export function sessionUser(req) {
+    return currentSession(req)?.username || null;
 }
 
 // 8 failed attempts per 15 minutes per IP (successful logins don't count).

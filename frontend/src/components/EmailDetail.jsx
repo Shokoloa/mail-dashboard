@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, ImageOff, Inbox, MailOpen, Mail, Paperclip, Star, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, ImageOff, Inbox, MailOpen, Mail, Paperclip, ShieldAlert, ShieldCheck, Star, Trash2, Undo2 } from "lucide-react";
 import ReplyBox from "./ReplyBox.jsx";
+import Thread from "./Thread.jsx";
 import { api } from "../api.js";
 import { initialsFor } from "../utils/avatarColor.js";
 import { formatFullDate, formatSize, senderAddress, senderName } from "../utils/format.js";
@@ -77,12 +78,14 @@ export default function EmailDetail({
   onDelete,
   onRestore,
   onToggleStar,
+  onNotSpam,
   onToggleUnread,
   onReply,
   sending,
   draft,
   onDraft,
   replyNonce,
+  threadVersion,
 }) {
   if (loading && !email) {
     return <div className="p-6 text-sm text-muted animate-pulse">Chargement…</div>;
@@ -116,6 +119,11 @@ export default function EmailDetail({
           </ToolbarButton>
         ) : (
           <>
+            {email.spam && (
+              <ToolbarButton label="Ce n'est pas un spam" onClick={() => onNotSpam(email.id)}>
+                <ShieldCheck size={16} />
+              </ToolbarButton>
+            )}
             <ToolbarButton label={email.starred ? "Retirer des favoris (s)" : "Ajouter aux favoris (s)"} onClick={() => onToggleStar(email.id)}>
               <Star size={16} className={email.starred ? "fill-current text-amber-500" : ""} />
             </ToolbarButton>
@@ -131,6 +139,15 @@ export default function EmailDetail({
 
       <div className="flex-1 overflow-y-auto min-h-0">
         <div className="px-6 pt-6 pb-4 max-w-4xl">
+          {email.spam && (
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-muted mb-3">
+              <ShieldAlert size={15} className="shrink-0 text-danger" />
+              <span className="flex-1">Gmail a classé ce message dans les spams. Fais attention aux liens et aux pièces jointes.</span>
+              <button onClick={() => onNotSpam(email.id)} className="font-medium text-accent hover:underline">
+                Ce n'est pas un spam
+              </button>
+            </div>
+          )}
           <h1 className="text-xl font-semibold tracking-tight wrap-break-word">{email.subject || "(sans objet)"}</h1>
 
           <div className="flex items-center gap-3 mt-4">
@@ -174,6 +191,7 @@ export default function EmailDetail({
               </pre>
             )}
           </div>
+          <Thread emailId={email.id} version={threadVersion} />
         </div>
       </div>
 

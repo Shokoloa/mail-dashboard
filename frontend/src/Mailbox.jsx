@@ -24,6 +24,7 @@ export default function Mailbox({ contactAddress, onLogout }) {
     const [unread, setUnread] = useState(0);
     const [drafts, setDrafts] = useState({});
     const [replyNonce, setReplyNonce] = useState(0);
+    const [threadVersion, setThreadVersion] = useState(0);
     const { toasts, push, dismiss } = useToasts();
 
     const searchRef = useRef(null);
@@ -113,29 +114,26 @@ export default function Mailbox({ contactAddress, onLogout }) {
         }
     }
 
-    const selectEmail = useCallback(
-        async (id) => {
-            selectedRef.current = id;
-            setSelectedId(id);
-            setSelectedEmail((prev) => (prev?.id === id ? prev : null));
-            setDetailLoading(true);
-            try {
-                const data = await api.getEmail(id);
-                if (selectedRef.current !== id) return;
-                setSelectedEmail(data);
-                // Opening a message marks it as read: mirror that locally.
-                if (data.wasUnread) {
-                    setEmails((prev) => prev.map((e) => (e.id === id ? { ...e, unread: false } : e)));
-                    setUnread((n) => Math.max(0, n - 1));
-                }
-            } catch (err) {
-                if (selectedRef.current === id) push("error", err.message);
-            } finally {
-                if (selectedRef.current === id) setDetailLoading(false);
+    const selectEmail = useCallback(async (id) => {
+        selectedRef.current = id;
+        setSelectedId(id);
+        setSelectedEmail((prev) => (prev?.id === id ? prev : null));
+        setDetailLoading(true);
+        try {
+            const data = await api.getEmail(id);
+            if (selectedRef.current !== id) return;
+            setSelectedEmail(data);
+            // Opening a message marks it as read: mirror that locally.
+            if (data.wasUnread) {
+                setEmails((prev) => prev.map((e) => (e.id === id ? { ...e, unread: false } : e)));
+                setUnread((n) => Math.max(0, n - 1));
             }
-        },
-        [push]
-    );
+        } catch (err) {
+            if (selectedRef.current === id) push("error", err.message);
+        } finally {
+            if (selectedRef.current === id) setDetailLoading(false);
+        }
+    }, [push]);
 
     // Apply a change to the list row and the open message at once.
     function patchLocal(id, patch) {
@@ -191,6 +189,16 @@ export default function Mailbox({ contactAddress, onLogout }) {
         }
     }
 
+    async function notSpam(id) {
+        try {
+            await api.patchEmail(id, { spam: false });
+            patchLocal(id, { spam: false });
+            push("success", "Message sorti des spams");
+        } catch (err) {
+            push("error", err.message);
+        }
+    }
+
     async function handleDelete(id) {
         try {
             await api.deleteEmail(id);
@@ -201,11 +209,12 @@ export default function Mailbox({ contactAddress, onLogout }) {
         }
     }
 
-    async function handleReply(id, text, { quote }) {
+    async function handleReply(id, text, { quote, attachments }) {
         setSending(true);
         try {
-            await api.reply(id, { text, quote });
+            await api.reply(id, { text, quote, attachments });
             setDrafts((d) => ({ ...d, [id]: "" }));
+            setThreadVersion((v) => v + 1);
             push("success", "Réponse envoyée");
             return true;
         } catch (err) {
@@ -288,7 +297,7 @@ export default function Mailbox({ contactAddress, onLogout }) {
                     searchRef={searchRef}
                 />
             </section>
-
+ 
             <main className={`${selectedId ? "flex" : "hidden md:flex"} flex-1 min-w-0 min-h-0 flex-col`}>
                 <EmailDetail
                     email={selectedId ? selectedEmail : null}
@@ -301,6 +310,8 @@ export default function Mailbox({ contactAddress, onLogout }) {
                     onRestore={restore}
                     onToggleStar={toggleStar}
                     onToggleUnread={toggleUnread}
+                    onNotSpam={notSpam}
+                    threadVersion={threadVersion}
                     onReply={(text, opts) => handleReply(selectedEmail.id, text, opts)}
                     sending={sending}
                     draft={drafts[selectedEmail?.id] || ""}

@@ -62,6 +62,7 @@ function toSummary(message) {
     unread: labels.includes("UNREAD"),
     starred: labels.includes("STARRED"),
     trashed: labels.includes("TRASH"),
+    spam: labels.includes("SPAM"),
     from: headerValue(headers, "From"),
     to: headerValue(headers, "To"),
     subject: headerValue(headers, "Subject"),
@@ -95,9 +96,11 @@ function toDetail(message) {
 + */
 function buildQuery({ folder = "inbox", search = "" } = {}) {
   const parts = [`to:${process.env.CONTACT_ADDRESS}`];
+  // Gmail hides Spam and Trash from searches by default: spam is kept (flagged in the UI),
+  // trash only shows up in its own folder.
+  parts.push(folder === "trash" ? "in:trash" : "-in:trash");
   if (folder === "unread") parts.push("is:unread");
   else if (folder === "starred") parts.push("is:starred");
-  else if (folder === "trash") parts.push("in:trash");
 
   const cleaned = String(search).replace(/[(){}]/g, " ").trim().slice(0, 200);
   if (cleaned) parts.push(`(${cleaned})`);
@@ -115,6 +118,7 @@ export async function listContactEmails({ maxResults = 25, pageToken, folder, se
     q: buildQuery({ folder, search }),
     maxResults,
     pageToken,
+    includeSpamTrash: true,
   });
 
   const messages = list.data.messages || [];
@@ -144,6 +148,7 @@ export async function countUnread() {
     userId: "me",
     q: buildQuery({ folder: "unread" }),
     maxResults: 100,
+    includeSpamTrash: true,
     fields: "messages(id)",
   });
   return (list.data.messages || []).length;
@@ -172,13 +177,79 @@ export async function getContactEmail(id, { markRead = true } = {}) {
     res.data.labelIds = res.data.labelIds.filter((l) => l !== "UNREAD");
   }
 
-  return { ...toDetail(res.data), wasUnread };
+  const detail = toDetail(res.data);
+  if (detail.html.includes("cid:")) detail.html = await inlineCidImages(gmail, id, res.data.payload, detail.html);
+  return { ...detail, wasUnread };
+}
+
+const MAX_INLINE_BYTES = 2 * 1024 * 1024;
+
+/** Replace `cid:` image references (embedded images) with data: URIs. */
+async function inlineCidImages(gmail, messageId, payload, html) {
+  const found = [];
+  (function walk(part) {
+    if (!part) return;
+    const cid = headerValue(part.headers, "Content-ID").replace(/^<|>$/g, "");
+    const size = part.body?.size || 0;
+    if (cid && part.mimeType?.startsWith("image/") && (part.body?.attachmentId || part.body?.data) && size <= MAX_INLINE_BYTES) {
+      found.push({ cid, part });
+    }
+    part.parts?.forEach(walk);
+  })(payload);
+
+  for (const { cid, part } of found.slice(0, 20)) {
+    try {
+      const re = new RegExp(`cid:${cid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "gi");
+      if (!re.test(html)) continue;
+      re.lastIndex = 0;
+      let data = part.body.data;
+      if (!data) {
+        const att = await gmail.users.messages.attachments.get({ userId: "me", messageId, id: part.body.attachmentId });
+        data = att.data.data;
+      }
+      const uri = `data:${part.mimeType};base64,${Buffer.from(data, "base64url").toString("base64")}`;
+      html = html.replace(re, () => uri);
+    } catch (err) {
+      console.error("Image intégrée ignorée :", err.message);
+    }
+  }
+  return html;
+}
+
+function htmlToText(html) {
+  return html
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/p>|<\/div>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Whole conversation of a message (oldest first), limited to messages involving the contact address. */
+export async function getThread(id) {
+  const gmail = getGmailClient();
+  const { data: head } = await gmail.users.messages.get({ userId: "me", id, format: "minimal", fields: "threadId" });
+  const { data: thread } = await gmail.users.threads.get({ userId: "me", id: head.threadId, format: "full" });
+
+  const contact = String(process.env.CONTACT_ADDRESS || "").toLowerCase();
+  const messages = (thread.messages || [])
+    .filter((m) => {
+      const h = m.payload?.headers || [];
+      return ["From", "To", "Cc", "Delivered-To"].some((n) => headerValue(h, n).toLowerCase().includes(contact));
+    })
+    .slice(-30)
+    .map((m) => {
+      const { text, html } = extractBodies(m.payload);
+      return { ...toSummary(m), text: (text || htmlToText(html) || m.snippet || "").slice(0, 4000) };
+    });
+  return { threadId: head.threadId, messages };
 }
 
 /**
  * Toggle the unread / starred flags of a message.
  */
-export async function updateFlags(id, { unread, starred }) {
+export async function updateFlags(id, { unread, starred, spam }) {
   const gmail = getGmailClient();
   const addLabelIds = [];
   const removeLabelIds = [];
@@ -186,6 +257,11 @@ export async function updateFlags(id, { unread, starred }) {
   if (unread === false) removeLabelIds.push("UNREAD");
   if (starred === true) addLabelIds.push("STARRED");
   if (starred === false) removeLabelIds.push("STARRED");
+  // "Not spam": take it out of Spam and put it back in the inbox.
+  if (spam === false) {
+    addLabelIds.push("INBOX");
+    removeLabelIds.push("SPAM");
+  }
   if (!addLabelIds.length && !removeLabelIds.length) return;
   await gmail.users.messages.modify({ userId: "me", id, requestBody: { addLabelIds, removeLabelIds } });
 }

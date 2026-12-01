@@ -33,6 +33,7 @@ export const api = {
     return request(`/emails?${params}`);
   },
   getEmail: (id) => request(`/emails/${id}`),
+  getThread: (id) => request(`/emails/${id}/thread`),
   patchEmail: (id, patch) => request(`/emails/${id}`, json("PATCH", patch)),
   deleteEmail: (id) => request(`/emails/${id}`, { method: "DELETE" }),
   reply: (id, body) => request(`/emails/${id}/reply`, json("POST", body)),
