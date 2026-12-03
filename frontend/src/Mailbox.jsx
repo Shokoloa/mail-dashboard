@@ -4,6 +4,7 @@ import Sidebar, { MobileNav } from "./components/Sidebar.jsx";
 import EmailList from "./components/EmailList.jsx";
 import EmailDetail from "./components/EmailDetail.jsx";
 import Toaster, { useToasts } from "./components/Toaster.jsx";
+import Compose from "./components/Compose.jsx";
 import { senderName } from "./utils/format.js";
 
 const POLL_MS = 60_000;
@@ -25,6 +26,7 @@ export default function Mailbox({ contactAddress, onLogout }) {
     const [drafts, setDrafts] = useState({});
     const [replyNonce, setReplyNonce] = useState(0);
     const [threadVersion, setThreadVersion] = useState(0);
+    const [composing, setComposing] = useState(false);
     const { toasts, push, dismiss } = useToasts();
 
     const searchRef = useRef(null);
@@ -225,6 +227,20 @@ export default function Mailbox({ contactAddress, onLogout }) {
         }
     }
 
+    async function handleCompose(body) {
+        setSending(true);
+        try {
+            await api.send(body);
+            push("success", "Message envoyé");
+            return true;
+        } catch (err) {
+            push("error", err.message);
+            return false;
+        } finally {
+            setSending(false);
+        }
+    }
+
     // Keyboard shortcuts (ignored while typing in a field).
     const onKey = useRef();
     onKey.current = (e) => {
@@ -240,6 +256,10 @@ export default function Mailbox({ contactAddress, onLogout }) {
                 break;
             case "k":
                 if (emails.length && index > 0) selectEmail(emails[index - 1].id);
+                break;
+            case "c":
+                e.preventDefault();
+                setComposing(true);
                 break;
             case "r":
                 if (open && !selectedEmail.trashed) {
@@ -275,8 +295,8 @@ export default function Mailbox({ contactAddress, onLogout }) {
 
     return (
         <div className="h-dvh flex flex-col md:flex-row">
-            <MobileNav folder={folder} onFolder={changeFolder} unread={unread} onLogout={onLogout} />
-            <Sidebar folder={folder} onFolder={changeFolder} unread={unread} contactAddress={contactAddress} onLogout={onLogout} />
+            <MobileNav folder={folder} onFolder={changeFolder} unread={unread} onLogout={onLogout} onCompose={() => setComposing(true)} />
+            <Sidebar folder={folder} onFolder={changeFolder} unread={unread} contactAddress={contactAddress} onLogout={onLogout} onCompose={() => setComposing(true)} />
 
             <section
                 className={`${selectedId ? "hidden md:flex" : "flex"} flex-1 md:flex-none w-full md:w-88 lg:w-96 shrink-0 flex-col min-h-0 border-r border-line`}
@@ -297,7 +317,7 @@ export default function Mailbox({ contactAddress, onLogout }) {
                     searchRef={searchRef}
                 />
             </section>
- 
+
             <main className={`${selectedId ? "flex" : "hidden md:flex"} flex-1 min-w-0 min-h-0 flex-col`}>
                 <EmailDetail
                     email={selectedId ? selectedEmail : null}
@@ -319,6 +339,8 @@ export default function Mailbox({ contactAddress, onLogout }) {
                     replyNonce={replyNonce}
                 />
             </main>
+
+            {composing && <Compose from={contactAddress} sending={sending} onSend={handleCompose} onClose={() => setComposing(false)} />}
 
             <Toaster toasts={toasts} onDismiss={dismiss} />
         </div>

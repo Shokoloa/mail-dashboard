@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Paperclip, Send, X } from "lucide-react";
 
-const MAX_BYTES = 10 * 1024 * 1024; // keep in sync with the backend limit
-const toBase64 = (file) => new Promise((resolve, reject) => {
+export const MAX_BYTES = 10 * 1024 * 1024; // keep in sync with the backend limit
+export const toBase64 = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result).split(",")[1]);
   reader.onerror = () => reject(reader.error);

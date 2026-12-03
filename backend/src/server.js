@@ -12,7 +12,7 @@ import {
   getAttachment,
   getThread,
 } from "./gmail.js";
-import { sendReply } from "./resend.js";
+import { sendReply, sendNew } from "./resend.js";
 import { saveSent, listSent } from "./sent.js";
 import {
   checkCredentials,
@@ -34,6 +34,7 @@ if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD_HASH) {
 const app = express();
 // Replies may carry attachments (base64): bigger body, but only for this route and only once logged in.
 app.post("/api/emails/:id/reply", requireAuth, express.json({ limit: "20mb" }));
+app.post("/api/emails/send", requireAuth, express.json({ limit: "20mb" }));
 app.use(express.json());
 app.disable("x-powered-by");
 // Set TRUST_PROXY=1 when running behind a reverse proxy so rate limiting sees the real client IP.
@@ -203,6 +204,24 @@ function quoteOriginal(original) {
   const quoted = body.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
   return `Le ${when}, ${original.from} a écrit :\n${quoted}`;
 }
+
+// New message (not a reply).
+app.post("/api/emails/send", async (req, res) => {
+  try {
+    const { to, subject, text, attachments } = req.body || {};
+    const address = typeof to === "string" ? to.trim() : "";
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(address)) return res.status(400).json({ error: "Adresse du destinataire invalide" });
+    if (typeof subject !== "string" || !subject.trim() || subject.length > 200 || /[\r\n]/.test(subject)) return res.status(400).json({ error: "Objet invalide (200 caractères max)" });
+    if (typeof text !== "string" || !text.trim() || text.length > 10000) return res.status(400).json({ error: "Écris un message (10 000 caractères max)" });
+    const files = parseAttachments(attachments);
+    if (!files) return res.status(400).json({ error: "Pièces jointes invalides (5 max, 10 Mo au total)" });
+
+    const result = await sendNew({ to: address, subject: subject.trim(), text: text.trim(), attachments: files });
+    res.json({ ok: true, resendId: result?.id });
+  } catch (err) {
+    fail(res, err, "Impossible d'envoyer le message");
+  }
+});
 
 app.post("/api/emails/:id/reply", async (req, res) => {
   try {

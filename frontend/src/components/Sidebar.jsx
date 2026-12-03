@@ -1,4 +1,4 @@
-import { Inbox, LogOut, Mail, MailOpen, Star, Trash2 } from "lucide-react";
+import { Inbox, LogOut, Mail, MailOpen, PenSquare, Star, Trash2 } from "lucide-react";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 export const FOLDERS = [
@@ -9,6 +9,7 @@ export const FOLDERS = [
 ];
 
 const SHORTCUTS = [
+    ["c", "nouveau message"],
     ["j / k", "naviguer"],
     ["r", "répondre"],
     ["s", "favori"],
@@ -19,7 +20,7 @@ const SHORTCUTS = [
 
 const badge = (n) => (n > 99 ? "99+" : n);
 
-export default function Sidebar({ folder, onFolder, unread, contactAddress, onLogout }) {
+export default function Sidebar({ folder, onFolder, unread, contactAddress, onLogout, onCompose }) {
     return (
         <aside className="hidden md:flex w-56 shrink-0 flex-col border-r border-line bg-panel">
             <div className="px-4 pt-5 pb-4">
@@ -32,6 +33,15 @@ export default function Sidebar({ folder, onFolder, unread, contactAddress, onLo
                 <p className="text-xs text-muted mt-3 truncate" title={contactAddress}>
                     {contactAddress}
                 </p>
+            </div>
+            <div className="px-2 pb-3">
+                <button
+                    onClick={onCompose}
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-fg text-app text-sm font-medium px-3 py-2 hover:opacity-90 transition-opacity"
+                >
+                    <PenSquare size={15} />
+                    Nouveau message
+                </button>
             </div>
 
             <nav className="px-2 space-y-0.5">
@@ -79,7 +89,7 @@ export default function Sidebar({ folder, onFolder, unread, contactAddress, onLo
 }
 
 // Compact top bar replacing the sidebar on small screens.
-export function MobileNav({ folder, onFolder, unread, onLogout }) {
+export function MobileNav({ folder, onFolder, unread, onLogout, onCompose }) {
     return (
         <header className="md:hidden flex items-center gap-1 border-b border-line bg-panel px-2 py-2">
             <div className="flex-1 flex gap-1 overflow-x-auto">
@@ -96,6 +106,13 @@ export function MobileNav({ folder, onFolder, unread, onLogout }) {
                     </button>
                 ))}
             </div>
+            <button
+                onClick={onCompose}
+                aria-label="Nouveau message"
+                className="h-8 w-8 rounded-md flex items-center justify-center text-muted hover:text-fg hover:bg-raised"
+            >
+                <PenSquare size={16} />
+            </button>
             <ThemeToggle />
             <button
                 onClick={onLogout}

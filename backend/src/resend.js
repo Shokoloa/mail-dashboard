@@ -13,6 +13,27 @@ function extractEmailAddress(fromHeader) {
 }
 
 /**
+ * Send a brand new message (not a reply) from contact@exemple.com.
+ */
+export async function sendNew({ to, subject, text, attachments }) {
+  const { data, error } = await getResendClient().emails.send({
+    from: `${process.env.FROM_NAME || "Sakuraishi"} <${process.env.CONTACT_ADDRESS}>`,
+    to,
+    subject,
+    text,
+    attachments: attachments?.length ? attachments : undefined,
+  });
+
+  if (error) {
+    const err = new Error(error.message || "Resend failed to send the email");
+    err.cause = error;
+    throw err;
+  }
+
+  return data;
+}
+
+/**
  * Send a reply from contact@exemple.com to whoever originally wrote in.
  */
 export async function sendReply({ toHeader, subject, text, html, inReplyTo, attachments }) {

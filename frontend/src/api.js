@@ -36,6 +36,7 @@ export const api = {
   getThread: (id) => request(`/emails/${id}/thread`),
   patchEmail: (id, patch) => request(`/emails/${id}`, json("PATCH", patch)),
   deleteEmail: (id) => request(`/emails/${id}`, { method: "DELETE" }),
+  send: (body) => request("/emails/send", json("POST", body)),
   reply: (id, body) => request(`/emails/${id}/reply`, json("POST", body)),
   attachmentUrl: (id, partId) => `${BASE_URL}/emails/${id}/attachments/${partId}`,
 };
